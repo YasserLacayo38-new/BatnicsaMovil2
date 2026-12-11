@@ -98,6 +98,7 @@ const Opciones = () => {
       await VendedorRepository.AddAsync(db, Vendedor.value);
       await RemisionRepository.AddListAsync(db, Remisiones.value);
       await VendedoresNumProformaRepository.AddListAsync(db, NumProforma.value);
+
       await InventarioRepository.AddListAsync(db, Inventario.value);
 
       showBanner("success", "Se ha sincronizado la data exitosamente");

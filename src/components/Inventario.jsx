@@ -31,6 +31,9 @@ const InventarioLista = React.memo(function InventarioLista({ grupos }) {
                 <Text style={styles.cardCode}>{item.codigo_vta}</Text>
                 <Text style={styles.cardDescription}>{item.descripcion}</Text>
                 <Text style={styles.cardRow}>
+                  Cantidad Inicial: {item.cantidadInicial}
+                </Text>
+                <Text style={styles.cardRow}>
                   Cantidad Actual: {item.cantidad}
                 </Text>
                 <Text style={styles.cardRow}>Vendidos: {item.vendidos}</Text>
@@ -124,6 +127,22 @@ const Inventario = () => {
     }, {});
   }, [modelos]);
 
+  const totales = useMemo(() => {
+    return modelos.reduce(
+      (acc, item) => {
+        const inicial = Number(item.cantidadInicial) || 0;
+        const actual = Number(item.cantidad) || 0;
+        acc.totalInventarioInicial += inicial;
+        acc.totalCantidadActual += actual;
+        return acc;
+      },
+      {
+        totalInventarioInicial: 0,
+        totalCantidadActual: 0,
+      },
+    );
+  }, [modelos]);
+
   return (
     <View style={styles.container}>
       <View style={styles.header}>
@@ -180,7 +199,31 @@ const Inventario = () => {
           </Text>
         </View>
       ) : (
-        <InventarioLista grupos={grupos} />
+        <>
+          <View style={{ flex: 1 }}>
+            <InventarioLista grupos={grupos} />
+          </View>
+          <View style={styles.footer}>
+            <View style={styles.footerRow}>
+              <Text style={styles.footerLabel}>Total inventario inicial:</Text>
+              <Text style={styles.footerValue}>
+                {totales.totalInventarioInicial}
+              </Text>
+            </View>
+            <View style={styles.footerRow}>
+              <Text style={styles.footerLabel}>Total cantidad actual:</Text>
+              <Text style={styles.footerValue}>
+                {totales.totalCantidadActual}
+              </Text>
+            </View>
+            <View style={styles.footerRow}>
+              <Text style={styles.footerLabel}>Entradas:</Text>
+              <Text style={styles.footerValue}>
+                {totales.totalCantidadActual - totales.totalInventarioInicial}
+              </Text>
+            </View>
+          </View>
+        </>
       )}
     </View>
   );

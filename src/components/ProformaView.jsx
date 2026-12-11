@@ -3,15 +3,14 @@ import {
   View,
   Text,
   ScrollView,
-  Pressable,
-  Image,
+  TouchableOpacity,
   ActivityIndicator,
 } from "react-native";
 import { useNavigation } from "@react-navigation/native";
 import { useSQLiteContext } from "expo-sqlite";
+import { Ionicons } from "@expo/vector-icons";
 import { ProformaRepository } from "../Repository/ProformaRepository.js";
 import { styles } from "../Styles/ProformaViewStyle";
-import ArrowLeftIcon from "../../assets/arrow.png";
 import { formatDate } from "../Utils/Fecha.js";
 import { formatMoney } from "../Utils/Moneda.js";
 
@@ -30,7 +29,6 @@ export default function ProformaScreen({ route }) {
           db,
           idProforma,
         );
-
         if (activo) setDetalle(data);
       } finally {
         if (activo) setCargando(false);
@@ -83,12 +81,13 @@ export default function ProformaScreen({ route }) {
     <View style={styles.safeArea}>
       {/* Encabezado */}
       <View style={styles.header}>
-        <Pressable
-          style={styles.headerButton}
+        <TouchableOpacity
           onPress={() => navigation.goBack()}
+          style={styles.headerButton}
+          accessibilityLabel="Volver"
         >
-          <Image source={ArrowLeftIcon} style={styles.closeIcon} />
-        </Pressable>
+          <Ionicons name="arrow-back" size={24} color="#222" />
+        </TouchableOpacity>
         <Text style={styles.headerTitle}>
           {proforma ? `Proforma N° ${proforma.numero}` : "Proforma"}
         </Text>

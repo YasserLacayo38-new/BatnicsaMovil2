@@ -22,6 +22,7 @@ import Opciones from "./Opciones";
 import NumeroProforma from "./NumeroProforma";
 import ProformaView from "./ProformaView";
 import ProformaPreviewScreen from "./ProformaPreviewScreen";
+import ProformaEdit from "./ProformaEdit";
 // import ProformaIcon from "../../assets/contract.png";
 //import OpcionesIcon from "../../assets/settings.png";
 
@@ -160,6 +161,11 @@ const ResponsiveMenu = ({ isAdmin = false }) => {
                       component={ProformaPreviewScreen}
                       options={{ headerShown: false }}
                     />
+                    <Stack.Screen
+                      name="ProformaEdit"
+                      component={ProformaEdit}
+                      options={{ headerShown: false }}
+                    />
                   </>
                 )}
                 <Stack.Screen
@@ -232,6 +238,11 @@ const ResponsiveMenu = ({ isAdmin = false }) => {
                     <Stack.Screen
                       name="ProformaPreview"
                       component={ProformaPreviewScreen}
+                      options={{ headerShown: false }}
+                    />
+                    <Stack.Screen
+                      name="ProformaEdit"
+                      component={ProformaEdit}
                       options={{ headerShown: false }}
                     />
                   </>

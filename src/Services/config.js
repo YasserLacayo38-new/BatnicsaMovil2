@@ -1,5 +1,5 @@
 import * as Application from "expo-application";
-const UrlServidor = "http://192.168.0.9:5049";
+const UrlServidor = "https://192.168.10.140:5050";
 const UrlOperation = "/operations";
 const UrlListaPrecio = "/listaprecio";
 const UrlModelos = "/modelos";

@@ -112,6 +112,7 @@ async function initializeDatabase(db) {
       codigoModelo TEXT NOT NULL,
       codigoVendedor TEXT NOT NULL,
       cantidadActual INTEGER NOT NULL,
+      cantidadInicial INTEGER NOT NULL DEFAULT 0,
       FOREIGN KEY (codigoModelo) REFERENCES Modelo(codigoModelo),
       FOREIGN KEY (codigoVendedor) REFERENCES Vendedor(codigoVendedor)
     );
@@ -127,4 +128,12 @@ async function initializeDatabase(db) {
     );
 
   `);
+
+  try {
+    await db.execAsync(
+      "ALTER TABLE Inventario ADD COLUMN cantidadInicial INTEGER NOT NULL DEFAULT 0;",
+    );
+  } catch {
+    // La columna ya existe en bases creadas previamente.
+  }
 }

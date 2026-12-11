@@ -10,13 +10,17 @@ import React, { useState, useEffect } from "react";
 import { useSQLiteContext } from "expo-sqlite";
 import { styles } from "../Styles/ModalAddProductStyle";
 import MessageBanner from "./MessageBanner.jsx";
-import useProformaStore from "../store/useProformaStore.js";
 import { InventarioRepository } from "../Repository/InventarioRepository.js";
 import { onlyNumbers } from "../Utils/patroneRegex.js";
 
-const ModalEditProduct = ({ modalVisible, setModalVisible, bateria }) => {
+const ModalEditProduct = ({
+  modalVisible,
+  setModalVisible,
+  bateria,
+  setBaterias,
+  cantidadReservada = 0,
+}) => {
   const db = useSQLiteContext();
-  const setBaterias = useProformaStore((s) => s.setBaterias);
   const [cantidad, setCantidad] = useState("");
   const [garantiasText, setGarantiasText] = useState("");
   const [bannerLocal, setBannerLocal] = useState(null);
@@ -59,8 +63,11 @@ const ModalEditProduct = ({ modalVisible, setModalVisible, bateria }) => {
 
   const cantidadNumero = Number(cantidad);
   const puedeGuardar = Number.isInteger(cantidadNumero) && cantidadNumero > 0;
+  const disponibleReal =
+    Number(cantidadDisponibleModelo || 0) + Number(cantidadReservada || 0);
 
-  const garantiaRequerida = bateria?.codigoLinea == "01";
+  const garantiaRequerida =
+    bateria?.codigoLinea == "02" || bateria?.codigoLinea == "01";
 
   const guardar = () => {
     if (!bateria) return;
@@ -105,9 +112,7 @@ const ModalEditProduct = ({ modalVisible, setModalVisible, bateria }) => {
       }
     }
 
-    let CantidadDisponibleNumero = Number(cantidadDisponibleModelo);
-
-    if (cantidadNumero > CantidadDisponibleNumero) {
+    if (cantidadNumero > disponibleReal) {
       mostrarBanner(
         "error",
         "La cantidad a vender debe ser menor a la cantidad disponible del modelo.",
@@ -174,7 +179,11 @@ const ModalEditProduct = ({ modalVisible, setModalVisible, bateria }) => {
             <TextInput
               editable={false}
               style={[styles.input, styles.buttonDisabled]}
-              value={cantidadDisponibleModelo}
+              value={
+                cantidadDisponibleModelo === ""
+                  ? ""
+                  : String(disponibleReal)
+              }
               placeholder=""
             />
             <Text>Garantias:</Text>

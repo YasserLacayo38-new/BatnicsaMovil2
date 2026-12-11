@@ -283,7 +283,6 @@ export default function ProformaPreviewScreen({ route }) {
           db,
           idProforma,
         );
-
         if (activo) setDetalle(data);
       } finally {
         if (activo) setCargando(false);

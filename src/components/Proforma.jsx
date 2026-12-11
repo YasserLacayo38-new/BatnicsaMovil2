@@ -10,11 +10,10 @@ import {
   Alert,
 } from "react-native";
 import { useFocusEffect } from "@react-navigation/native";
-import AddImageUrl from "../../assets/add-file.png";
 import SaveImageUrl from "../../assets/download.png";
 import CancelImageUrl from "../../assets/closeRed.png";
 import FormProforma from "./FormProforma";
-import ModalAddProduct from "./ModalAddProduct";
+import AddProductForm from "./AddProductForm";
 import ModalEditProduct from "./ModalEditProduct";
 import { styles } from "../Styles/ProformaStyle";
 import CardBateria from "./CardBateria";
@@ -23,24 +22,27 @@ import { calcularPrecio } from "../Utils/Precio.js";
 import { useSQLiteContext } from "expo-sqlite";
 import { ProformaRepository } from "../Repository/ProformaRepository.js";
 import { VendedoresNumProformaRepository } from "../Repository/VendedoresNumProformaRepository.js";
+import { VendedorRepository } from "../Repository/VendedorRepository";
 import { ConstanteRepository } from "../Repository/ConstanteRepository.js";
 import useBannerStore from "../store/useBannerStore.js";
 import useProformaStore from "../store/useProformaStore.js";
 
-let IVA_RATE = 0;
+const IVA_RATE = 0.15;
 
 const Proforma = () => {
   const db = useSQLiteContext();
   const showBanner = useBannerStore((s) => s.showBanner);
   const proforma = useProformaStore((s) => s.proforma);
+  const setProforma = useProformaStore((s) => s.setProforma);
   const baterias = useProformaStore((s) => s.baterias);
+  const setBaterias = useProformaStore((s) => s.setBaterias);
   const garantias = useProformaStore((s) => s.garantias);
   const eliminarProducto = useProformaStore((s) => s.eliminarProducto);
   const resetBorrador = useProformaStore((s) => s.resetBorrador);
   const [showDatePicker, setShowDatePicker] = useState(false);
-  const [modalVisible, setModalVisible] = useState(false);
   const [editingBateria, setEditingBateria] = useState(null);
   const [tasaCambio, setTasaCambio] = useState(1);
+  const [formResetKey, setFormResetKey] = useState(0);
 
   useFocusEffect(
     useCallback(() => {
@@ -48,12 +50,7 @@ const Proforma = () => {
 
       const cargarTasaCambio = async () => {
         const valor = await ConstanteRepository.GetValorByCodigoAsync(db, "TC");
-        const IvaCadena = await ConstanteRepository.GetValorByCodigoAsync(
-          db,
-          "IVA",
-        );
         const tasa = Number(valor);
-        IVA_RATE = Number(IvaCadena);
         if (activo) {
           setTasaCambio(Number.isFinite(tasa) && tasa > 0 ? tasa : 1);
         }
@@ -65,6 +62,38 @@ const Proforma = () => {
         activo = false;
       };
     }, [db]),
+  );
+
+  useFocusEffect(
+    useCallback(() => {
+      let activo = true;
+
+      const cargarVendedorYNumero = async () => {
+        const dataVendedores = await VendedorRepository.GetAllAsync(db);
+        if (!activo || dataVendedores.length === 0) return;
+
+        const vendedorId = dataVendedores[0].codigoVendedor;
+        const dataNumeroProforma =
+          await VendedoresNumProformaRepository.GetByVendedorAsync(db, vendedorId);
+
+        if (!activo) return;
+
+        setProforma((prev) => ({
+          ...prev,
+          vendedorId,
+          numeroProforma:
+            dataNumeroProforma.length > 0
+              ? dataNumeroProforma[0].NumeroProforma
+              : prev.numeroProforma,
+        }));
+      };
+
+      cargarVendedorYNumero();
+
+      return () => {
+        activo = false;
+      };
+    }, [db, setProforma]),
   );
 
   const eliminarBateria = (codigoModelo) => {
@@ -135,18 +164,20 @@ const Proforma = () => {
 
           if (result.isSuccess) {
             showBanner("success", "Proforma guardada exitosamente");
+            const vendedorIdActual = proforma.vendedorId;
             const dataNumeroProforma =
               await VendedoresNumProformaRepository.GetByVendedorAsync(
                 db,
-                proforma.vendedorId,
+                vendedorIdActual,
               );
             const nuevoNumero =
               dataNumeroProforma.length > 0
                 ? dataNumeroProforma[0].NumeroProforma
                 : 1;
             resetBorrador(nuevoNumero);
+            setProforma((prev) => ({ ...prev, vendedorId: vendedorIdActual }));
             setEditingBateria(null);
-            setModalVisible(false);
+            setFormResetKey((k) => k + 1);
           } else {
             showBanner("error", result.error);
           }
@@ -164,10 +195,27 @@ const Proforma = () => {
         {
           text: "Confirmar",
           style: "destructive",
-          onPress: () => {
-            resetBorrador();
+          onPress: async () => {
+            resetBorrador(proforma.numeroProforma ?? 0);
+            const dataVendedores = await VendedorRepository.GetAllAsync(db);
+            if (dataVendedores.length > 0) {
+              const vendedorId = dataVendedores[0].codigoVendedor;
+              const dataNumeroProforma =
+                await VendedoresNumProformaRepository.GetByVendedorAsync(
+                  db,
+                  vendedorId,
+                );
+              setProforma((prev) => ({
+                ...prev,
+                vendedorId,
+                numeroProforma:
+                  dataNumeroProforma.length > 0
+                    ? dataNumeroProforma[0].NumeroProforma
+                    : prev.numeroProforma,
+              }));
+            }
             setEditingBateria(null);
-            setModalVisible(false);
+            setFormResetKey((k) => k + 1);
           },
         },
       ],
@@ -188,31 +236,22 @@ const Proforma = () => {
             <Text style={styles.text}> Proforma </Text>
 
             <FormProforma
+              proforma={proforma}
+              setProforma={setProforma}
               showDatePicker={showDatePicker}
               setShowDatePicker={setShowDatePicker}
             />
-            <View>
-              <Pressable
-                style={({ pressed }) => [
-                  styles.button,
-                  pressed && styles.buttonPressed,
-                ]}
-                onPress={() => setModalVisible(true)}
-              >
-                <Image source={AddImageUrl} style={styles.image} />
-
-                <Text style={styles.buttonText}>Agregar producto</Text>
-              </Pressable>
-            </View>
+            <AddProductForm
+              key={formResetKey}
+              baterias={baterias}
+              setBaterias={setBaterias}
+            />
           </View>
-          <ModalAddProduct
-            modalVisible={modalVisible}
-            setModalVisible={setModalVisible}
-          />
           <ModalEditProduct
             modalVisible={!!editingBateria}
             setModalVisible={() => setEditingBateria(null)}
             bateria={editingBateria}
+            setBaterias={setBaterias}
           />
           <View>
             {baterias.map((item) => (

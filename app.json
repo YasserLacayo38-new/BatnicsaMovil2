@@ -25,12 +25,14 @@
     "plugins": [
       "@react-native-community/datetimepicker",
       "expo-sqlite",
-      "./plugins/withNetworkSecurityConfig"
+      "./plugins/withNetworkSecurityConfig",
+      "expo-font"
     ],
     "extra": {
       "eas": {
-        "projectId": ""
+        "projectId": "e45fd709-bdb8-4ef5-a8a6-535739ddd521"
       }
-    }
+    },
+    "owner": "ylacayo"
   }
 }

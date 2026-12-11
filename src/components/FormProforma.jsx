@@ -14,21 +14,24 @@ import { useFocusEffect } from "@react-navigation/native";
 import { ClienteRepository } from "../Repository/ClienteRepository";
 import { ListaPrecioRepository } from "../Repository/ListaPrecioRepository";
 import { VendedorRepository } from "../Repository/VendedorRepository";
-import { VendedoresNumProformaRepository } from "../Repository/VendedoresNumProformaRepository.js";
 import { styles } from "../Styles/FormProformaStyle";
 import { formatDate } from "../Utils/Fecha.js";
 import DropdownComponent from "./DropdownComponent.jsx";
-import useProformaStore from "../store/useProformaStore.js";
 import AddObserveIcon from "../../assets/observe.png";
 import ModalAddObservacion from "./ModalAddObservacion.jsx";
-const FormProforma = ({ showDatePicker, setShowDatePicker }) => {
+
+const FormProforma = ({
+  proforma,
+  setProforma,
+  showDatePicker,
+  setShowDatePicker,
+}) => {
   const db = useSQLiteContext();
-  const proforma = useProformaStore((s) => s.proforma);
-  const setProforma = useProformaStore((s) => s.setProforma);
   const [clientes, setClientes] = useState([]);
   const [listasPrecio, setListasPrecio] = useState([]);
   const [vendedores, setVendedores] = useState([]);
   const [modalVisible, setModalVisible] = useState(false);
+
   useFocusEffect(
     useCallback(() => {
       async function loadData() {
@@ -38,24 +41,9 @@ const FormProforma = ({ showDatePicker, setShowDatePicker }) => {
         setClientes(dataClientes);
         setListasPrecio(dataListaPrecio);
         setVendedores(dataVendedores);
-        if (dataVendedores.length > 0) {
-          actualizarCampo("vendedorId", dataVendedores[0].codigoVendedor);
-          const dataNumeroProforma =
-            await VendedoresNumProformaRepository.GetByVendedorAsync(
-              db,
-              dataVendedores[0].codigoVendedor,
-            );
-
-          if (dataNumeroProforma.length > 0) {
-            actualizarCampo(
-              "numeroProforma",
-              dataNumeroProforma[0].NumeroProforma,
-            );
-          }
-        }
       }
       loadData();
-    }, []),
+    }, [db]),
   );
 
   const actualizarCampo = (campo, valor) => {

@@ -19,6 +19,7 @@ import { formatDate } from "../Utils/Fecha.js";
 import DeleteImageUrl from "../../assets/trash-can.png";
 import EyeIcon from "../../assets/eye.png";
 import PrinterIcon from "../../assets/printer.png";
+import EditImageUrl from "../../assets/pencilPng.png";
 const ListaProformas = () => {
   const db = useSQLiteContext();
   const navigation = useNavigation();
@@ -51,7 +52,6 @@ const ListaProformas = () => {
         fechaInicio,
         fechaFin,
       );
-
       setProformas(data);
     } finally {
       setBuscando(false);
@@ -180,8 +180,6 @@ const ListaProformas = () => {
           keyExtractor={(item) => item.idProforma}
           renderItem={({ item }) => {
             const fecha = item.fechaVenta?.split("T")[0] ?? "";
-            const tasaIva = Number(item.tipoIva) === 2 ? 0.15 : 0;
-            const totalConIva = (Number(item.ventaTot) || 0) * (1 + tasaIva);
             return (
               <View style={styles.item}>
                 <View style={styles.content}>
@@ -221,7 +219,7 @@ const ListaProformas = () => {
                   <View style={styles.cardTotal}>
                     <Text style={styles.cardTotalLabel}>Total</Text>
                     <Text style={styles.cardTotalValue}>
-                      {formatMoney(totalConIva)}
+                      {formatMoney(item.ventaTot)}
                     </Text>
                   </View>
                 </View>
@@ -262,6 +260,22 @@ const ListaProformas = () => {
                     }
                   >
                     <Image source={PrinterIcon} style={styles.image} />
+                  </Pressable>
+                  <Pressable
+                    disabled={item.sincronizada}
+                    style={({ pressed }) => [
+                      styles.buttonEdit,
+                      pressed && styles.buttonPressed,
+                      item.sincronizada && styles.buttonDeleteDisabled,
+                    ]}
+                    onPress={() => {
+                      if (item.sincronizada) return;
+                      navigation.navigate("ProformaEdit", {
+                        idProforma: item.idProforma,
+                      });
+                    }}
+                  >
+                    <Image source={EditImageUrl} style={styles.image} />
                   </Pressable>
                 </View>
               </View>

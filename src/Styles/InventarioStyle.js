@@ -58,4 +58,20 @@ export const styles = StyleSheet.create({
     fontWeight: "600",
     color: "#ffffff",
   },
+  footer: {
+    backgroundColor: "#fff",
+    borderRadius: 8,
+    padding: 12,
+    marginTop: 8,
+    borderWidth: 1,
+    borderColor: "#e2e8f0",
+    gap: 6,
+  },
+  footerRow: {
+    flexDirection: "row",
+    justifyContent: "space-between",
+    alignItems: "center",
+  },
+  footerLabel: { fontSize: 14, color: "#475569", fontWeight: "600" },
+  footerValue: { fontSize: 14, color: "#0f172a", fontWeight: "bold" },
 });

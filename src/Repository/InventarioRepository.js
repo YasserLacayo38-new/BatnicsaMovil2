@@ -10,17 +10,19 @@ const InventarioRepository = {
 
         if (exists) {
           await db.runAsync(
-            "UPDATE Inventario SET cantidadActual = ? WHERE codigoModelo = ? AND codigoVendedor = ?",
+            "UPDATE Inventario SET cantidadActual = ?, cantidadInicial = ? WHERE codigoModelo = ? AND codigoVendedor = ?",
             item.cantidadActual,
+            item.cantidadInicial ?? 0,
             item.codigoModelo,
             item.codigoVendedor,
           );
         } else {
           await db.runAsync(
-            "INSERT INTO Inventario (codigoModelo, codigoVendedor, cantidadActual) VALUES (?, ?, ?)",
+            "INSERT INTO Inventario (codigoModelo, codigoVendedor, cantidadActual, cantidadInicial) VALUES (?, ?, ?, ?)",
             item.codigoModelo,
             item.codigoVendedor,
             item.cantidadActual,
+            item.cantidadInicial ?? 0,
           );
         }
       }
@@ -34,9 +36,13 @@ const InventarioRepository = {
       SELECT
         i.codigoModelo,
         i.cantidadActual AS cantidad,
+        i.cantidadInicial,
         m.codigo_vta,
         m.descripcion,
-        m.precioVenta,
+        m.precioVenta * COALESCE(
+          CAST((SELECT valor FROM Constantes WHERE codigoConstante = 'TC' AND activo = 1 LIMIT 1) AS REAL),
+          1
+        ) AS precioVenta,
         l.codigoLinea,
         l.descripcion AS descripcionLinea,
         COALESCE(

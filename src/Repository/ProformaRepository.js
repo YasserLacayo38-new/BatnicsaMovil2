@@ -177,6 +177,165 @@ const ProformaRepository = {
     }));
   },
 
+  async GetProformaParaEdicionAsync(db, idProforma) {
+    const cabecera = await db.getFirstAsync(
+      `SELECT
+        p.idProforma,
+        p.NumeroProforma,
+        p.codigoCliente,
+        p.codigoVendedor,
+        p.codigoListaPrecio,
+        p.tipoIva,
+        p.tipo,
+        p.fechaVenta,
+        p.Observacion,
+        p.sincronizada,
+        lp.porcentaje
+      FROM Proforma p
+      INNER JOIN ListaPrecio lp ON lp.codigoListaPrecio = p.codigoListaPrecio
+      WHERE p.idProforma = ? AND p.valida = 1`,
+      idProforma,
+    );
+
+    const productos = await db.getAllAsync(
+      `SELECT
+        pd.codigoModelo,
+        m.codigo_vta,
+        m.descripcion,
+        m.precioVenta,
+        pd.cantidad,
+        pd.garantias,
+        m.codigoLinea,
+        l.descripcion AS linea
+      FROM ProformaDetalle pd
+      INNER JOIN Modelo m ON m.codigoModelo = pd.codigoModelo
+      INNER JOIN Linea l ON l.codigoLinea = m.codigoLinea
+      WHERE pd.idProforma = ? AND pd.valida = 1`,
+      idProforma,
+    );
+
+    return {
+      cabecera: cabecera
+        ? { ...cabecera, sincronizada: Boolean(cabecera.sincronizada) }
+        : null,
+      productos,
+    };
+  },
+
+  async UpdateAsync(db, { idProforma, proforma, baterias, tasaCambio = 1 }) {
+    try {
+      const existente = await db.getFirstAsync(
+        "SELECT sincronizada FROM Proforma WHERE idProforma = ? AND valida = 1",
+        idProforma,
+      );
+      if (!existente) {
+        return { isSuccess: false, error: "La proforma no existe" };
+      }
+      if (existente.sincronizada) {
+        return {
+          isSuccess: false,
+          error: "No se puede editar una proforma sincronizada",
+        };
+      }
+
+      const fecha = formatFechaLocal(proforma.fecha);
+      const tipo = Number(proforma.tipoCompraId);
+      const tipoIva = Number(proforma.ivaId);
+      const calcularPrecioItem = (item) =>
+        calcularPrecio(
+          proforma.porcentajePrecio,
+          item.precioVenta ?? 0,
+          tasaCambio,
+        );
+
+      const ventaTot = baterias.reduce(
+        (acc, item) => acc + calcularPrecioItem(item) * item.cantidad,
+        0,
+      );
+
+      const stockRows = await db.getAllAsync(
+        `SELECT
+          m.codigo_vta,
+          i.cantidadActual AS totalStock,
+          COALESCE(
+            (SELECT SUM(pd.cantidad) FROM ProformaDetalle pd
+             INNER JOIN Proforma p ON p.idProforma = pd.idProforma
+             WHERE pd.codigoModelo = i.codigoModelo
+               AND pd.valida = 1
+               AND p.valida = 1
+               AND p.sincronizada = 0
+               AND p.idProforma <> ?),
+            0
+          ) AS totalProformado
+        FROM Inventario i
+        INNER JOIN Modelo m ON m.codigoModelo = i.codigoModelo`,
+        idProforma,
+      );
+
+      const stockMap = {};
+      for (const row of stockRows) {
+        stockMap[row.codigo_vta] = row.totalStock - row.totalProformado;
+      }
+
+      for (const bateria of baterias) {
+        const disponible = stockMap[bateria.codigo_vta] ?? 0;
+        if (disponible < bateria.cantidad) {
+          return {
+            isSuccess: false,
+            error: `Inventario insuficiente para modelo ${bateria.codigo_vta}. Disponible: ${disponible}, solicitado: ${bateria.cantidad}`,
+          };
+        }
+      }
+
+      await db.withTransactionAsync(async () => {
+        await db.runAsync(
+          `UPDATE Proforma
+           SET codigoCliente = ?,
+               codigoVendedor = ?,
+               codigoListaPrecio = ?,
+               tipoIva = ?,
+               tipo = ?,
+               fechaVenta = ?,
+               Observacion = ?,
+               ventaTot = ?
+           WHERE idProforma = ? AND sincronizada = 0`,
+          proforma.clienteId,
+          proforma.vendedorId,
+          proforma.tipoPrecioId,
+          tipoIva,
+          tipo,
+          fecha,
+          proforma.observacion || null,
+          ventaTot,
+          idProforma,
+        );
+
+        await db.runAsync(
+          "DELETE FROM ProformaDetalle WHERE idProforma = ?",
+          idProforma,
+        );
+
+        for (const bateria of baterias) {
+          const idProformaDetalle = uuid.v4();
+          await db.runAsync(
+            "INSERT INTO ProformaDetalle (idProformaDetalle, idProforma, codigoModelo, cantidad, precioVenta, garantias,fecha, valida) VALUES (?, ?, ?, ?, ?, ?, ?,1)",
+            idProformaDetalle,
+            idProforma,
+            bateria.codigoModelo,
+            bateria.cantidad,
+            calcularPrecioItem(bateria),
+            bateria.garantias,
+            fecha,
+          );
+        }
+      });
+
+      return { isSuccess: true, error: "" };
+    } catch (ex) {
+      return { isSuccess: false, error: ex.message };
+    }
+  },
+
   async GetProformaDetalleById(db, idProforma) {
     const cabecera = await db.getFirstAsync(
       `SELECT

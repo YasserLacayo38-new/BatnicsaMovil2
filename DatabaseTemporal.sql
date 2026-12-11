@@ -547,8 +547,6 @@ begin
 	
 end
 go
-exec spGetInventarioFromDatabase @Anio = '2026', @Mes = '11', @IdDevice = '43a9c22ced648683'
-go
 CREATE OR ALTER PROCEDURE spGetInventarioFromDatabase
     @Anio CHAR(4),
     @Mes CHAR(2),
@@ -560,6 +558,9 @@ BEGIN
     BEGIN TRY
 
         BEGIN TRANSACTION;
+
+		DECLARE @FechaInicio DATE = DATEFROMPARTS(@Anio, @Mes, 1);
+		DECLARE @FechaFin DATE = EOMONTH(@FechaInicio);
 
         -- Limpiar espacios del dispositivo
         SET @IdDevice = TRIM(@IdDevice);
@@ -625,12 +626,14 @@ BEGIN
         -- Tabla temporal
         -- =========================================================
 
-        CREATE TABLE #InventarioInicial
-        (
-            codigoModelo VARCHAR(10) NOT NULL,
-            codigoVendedor VARCHAR(3) NOT NULL,
-            saldoInicial DECIMAL(18, 2) NOT NULL
-        );
+           CREATE TABLE #InventarioInicial
+		(
+			codigoModelo VARCHAR(10) NOT NULL,
+			codigoVendedor VARCHAR(3) NOT NULL,
+			saldoInicial DECIMAL(18, 2) NOT NULL,
+			cantidadEntradas DECIMAL(18, 2) NOT NULL DEFAULT 0,
+			cantidadProformas DECIMAL(18, 2) NOT NULL DEFAULT 0
+		);
 
 
         -- =========================================================
@@ -651,10 +654,9 @@ BEGIN
             FROM Batnicsa.dbo.inv_saldos sal
             INNER JOIN Batnicsa.dbo.inv_bodegaVendedor bv
                 ON sal.bodega = bv.Cod_Bodega
+			inner join Modelo mol on sal.codigo = mol.codigoModelo
             WHERE sal.año = @Anio
-              AND sal.bodega = @CodigoBodega
-			  AND sal.' + QUOTENAME(@Campo) + ' > 0
-			  ;
+              AND sal.bodega = @CodigoBodega;
         ';
 
 
@@ -664,44 +666,104 @@ BEGIN
             @Anio = @Anio,
             @CodigoBodega = @CodigoBodega;
 
+       -- =========================================================
+			-- 1. Obtener las entradas de inventario del mes
+			-- =========================================================
+			
+			SELECT
+			    a.codigo AS codigoModelo,
+			    SUM(a.cantidad) AS cantidad
+			INTO #EntradasInventario
+			FROM Godzi.dbo.inv_entdet AS a
+			INNER JOIN Godzi.dbo.inv_entgen AS b
+			    ON b.año = a.año
+			    AND b.sucursal = a.sucursal
+			    AND b.tipom = a.tipom
+			    AND b.numcom = a.numcom
+			WHERE CAST(b.fecha AS DATE) BETWEEN @FechaInicio AND @FechaFin
+			    AND b.revertida = ''
+			    AND b.bod_origen = '001'
+			    AND b.cod_bod = @CodigoBodega
+			    AND b.tipom = '005'
+			GROUP BY a.codigo;
+			-- =========================================================
+			-- 2. Obtener las salidas por proformas del mes
+			-- =========================================================
+			
+			SELECT
+			    pd.codigoModelo,
+			    SUM(pd.cantidad) AS cantidad
+			INTO #SalidasProformas
+			FROM Proforma AS p
+			INNER JOIN ProformaDetalle AS pd
+			    ON p.idProforma = pd.idProforma
+			WHERE CAST(p.fechaVenta AS DATE) BETWEEN @FechaInicio AND @FechaFin
+			    AND p.codigoVendedor = @CodigoVendedor
+			    AND p.valida = 1
+			    AND pd.valida = 1
+			GROUP BY pd.codigoModelo;
+
+			-- =========================================================
+			-- 3. Actualizar los movimientos de cada modelo
+			-- =========================================================
+			
+			UPDATE i
+			SET
+			    i.cantidadEntradas = ISNULL(e.cantidad, 0),
+			    i.cantidadProformas = ISNULL(p.cantidad, 0)
+			FROM #InventarioInicial AS i
+			LEFT JOIN #EntradasInventario AS e
+			    ON i.codigoModelo = e.codigoModelo
+			LEFT JOIN #SalidasProformas AS p
+			    ON i.codigoModelo = p.codigoModelo;
+
+			-- =========================================================
+			-- 4. Actualizar los registros existentes en Inventario
+			-- =========================================================
+			
+			UPDATE i
+			SET
+			    i.cantidadInicial = CAST(t.saldoInicial AS INT),
+			    i.cantidadActual = CAST(
+			        t.saldoInicial
+			        + t.cantidadEntradas
+			        - t.cantidadProformas
+			        AS INT
+			    )
+			FROM Inventario AS i
+			INNER JOIN #InventarioInicial AS t
+			    ON i.codigoModelo = t.codigoModelo
+			    AND i.codigoVendedor = t.codigoVendedor;
+
         -- =========================================================
-        -- 1. Actualizar registros existentes
-        -- =========================================================
-
-        UPDATE i
-        SET i.cantidadActual = CAST(t.saldoInicial AS INT)
-        FROM Inventario i
-        INNER JOIN #InventarioInicial t
-            ON i.codigoModelo = t.codigoModelo
-            AND i.codigoVendedor = t.codigoVendedor;
-
-
-        -- =========================================================
-        -- 2. Insertar registros que no existen
-        -- =========================================================
-
-        INSERT INTO Inventario
-        (
-            codigoModelo,
-            codigoVendedor,
-            cantidadActual,
-            cantidadInicial
-        )
-        SELECT
-            t.codigoModelo,
-            t.codigoVendedor,
-            CAST(t.saldoInicial AS INT),
-            CAST(t.saldoInicial AS INT)
-        FROM #InventarioInicial t
-        WHERE NOT EXISTS
-        (
-            SELECT 1
-            FROM Inventario i
-            WHERE i.codigoModelo = t.codigoModelo
-              AND i.codigoVendedor = t.codigoVendedor
-        );
-
-
+		-- 5. Insertar los modelos que todavía no existen
+		-- =========================================================
+		
+		INSERT INTO Inventario
+		(
+		    codigoModelo,
+		    codigoVendedor,
+		    cantidadActual,
+		    cantidadInicial
+		)
+		SELECT
+		    t.codigoModelo,
+		    t.codigoVendedor,
+		    CAST(
+		        t.saldoInicial
+		        + t.cantidadEntradas
+		        - t.cantidadProformas
+		        AS INT
+		    ),
+		    CAST(t.saldoInicial AS INT)
+		FROM #InventarioInicial AS t
+		WHERE NOT EXISTS
+		(
+		    SELECT 1
+		    FROM Inventario AS i
+		    WHERE i.codigoModelo = t.codigoModelo
+		      AND i.codigoVendedor = t.codigoVendedor
+		);
         -- =========================================================
         -- Todo salió correctamente
         -- =========================================================
