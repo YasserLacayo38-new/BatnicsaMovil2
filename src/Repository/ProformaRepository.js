@@ -10,11 +10,13 @@ const ProformaRepository = {
       const tipo = Number(proforma.tipoCompraId);
       const tipoIva = Number(proforma.ivaId);
       const calcularPrecioItem = (item) =>
-        calcularPrecio(
-          proforma.porcentajePrecio,
-          item.precioVenta ?? 0,
-          tasaCambio,
-        );
+        Number(item.precioVentaModificado) > 0
+          ? Number(item.precioVentaModificado)
+          : calcularPrecio(
+              proforma.porcentajePrecio,
+              item.precioVenta ?? 0,
+              tasaCambio,
+            );
 
       const ventaTot = baterias.reduce(
         (acc, item) => acc + calcularPrecioItem(item) * item.cantidad,
@@ -206,7 +208,8 @@ const ProformaRepository = {
         pd.cantidad,
         pd.garantias,
         m.codigoLinea,
-        l.descripcion AS linea
+        l.descripcion AS linea, 
+        pd.precioventa as precioVentaModificado
       FROM ProformaDetalle pd
       INNER JOIN Modelo m ON m.codigoModelo = pd.codigoModelo
       INNER JOIN Linea l ON l.codigoLinea = m.codigoLinea
@@ -242,11 +245,13 @@ const ProformaRepository = {
       const tipo = Number(proforma.tipoCompraId);
       const tipoIva = Number(proforma.ivaId);
       const calcularPrecioItem = (item) =>
-        calcularPrecio(
-          proforma.porcentajePrecio,
-          item.precioVenta ?? 0,
-          tasaCambio,
-        );
+        Number(item.precioVentaModificado) > 0
+          ? Number(item.precioVentaModificado)
+          : calcularPrecio(
+              proforma.porcentajePrecio,
+              item.precioVenta ?? 0,
+              tasaCambio,
+            );
 
       const ventaTot = baterias.reduce(
         (acc, item) => acc + calcularPrecioItem(item) * item.cantidad,

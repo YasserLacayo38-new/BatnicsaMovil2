@@ -146,15 +146,17 @@ const ProformaEdit = ({ route }) => {
     );
   };
 
+  const obtenerPrecioItem = (item) =>
+    Number(item.precioVentaModificado) > 0
+      ? Number(item.precioVentaModificado)
+      : calcularPrecio(
+          proforma.porcentajePrecio,
+          item.precioVenta ?? 0,
+          tasaCambio,
+        );
+
   const subtotal = baterias.reduce(
-    (acc, item) =>
-      acc +
-      calcularPrecio(
-        proforma.porcentajePrecio,
-        item.precioVenta ?? 0,
-        tasaCambio,
-      ) *
-        item.cantidad,
+    (acc, item) => acc + obtenerPrecioItem(item) * item.cantidad,
     0,
   );
   const base = subtotal;
@@ -268,6 +270,8 @@ const ProformaEdit = ({ route }) => {
                 key={formResetKey}
                 baterias={baterias}
                 setBaterias={setBaterias}
+                tasaCambio={tasaCambio}
+                porcentajePrecio={proforma.porcentajePrecio}
               />
             </View>
             <ModalEditProduct
@@ -276,6 +280,8 @@ const ProformaEdit = ({ route }) => {
               bateria={editingBateria}
               setBaterias={setBaterias}
               cantidadReservada={editingBateria?.cantidadOriginal ?? 0}
+              tasaCambio={tasaCambio}
+              porcentajePrecio={proforma.porcentajePrecio}
             />
             <View>
               {baterias.map((item) => (
@@ -284,11 +290,7 @@ const ProformaEdit = ({ route }) => {
                   descripcion={item.descripcion}
                   cantidad={item.cantidad}
                   codigo={item.codigo_vta}
-                  precio={calcularPrecio(
-                    proforma.porcentajePrecio,
-                    item.precioVenta ?? 0,
-                    tasaCambio,
-                  )}
+                  precio={obtenerPrecioItem(item)}
                   garantias={item.garantias}
                   onDelete={() => eliminarBateria(item.codigoModelo)}
                   onEdit={() => setEditingBateria(item)}

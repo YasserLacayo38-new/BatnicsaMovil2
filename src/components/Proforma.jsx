@@ -74,10 +74,13 @@ const Proforma = () => {
 
         const vendedorId = dataVendedores[0].codigoVendedor;
         const dataNumeroProforma =
-          await VendedoresNumProformaRepository.GetByVendedorAsync(db, vendedorId);
+          await VendedoresNumProformaRepository.GetByVendedorAsync(
+            db,
+            vendedorId,
+          );
 
         if (!activo) return;
-
+        console.log(dataNumeroProforma);
         setProforma((prev) => ({
           ...prev,
           vendedorId,
@@ -113,15 +116,17 @@ const Proforma = () => {
     );
   };
 
+  const obtenerPrecioItem = (item) =>
+    Number(item.precioVentaModificado) > 0
+      ? Number(item.precioVentaModificado)
+      : calcularPrecio(
+          proforma.porcentajePrecio,
+          item.precioVenta ?? 0,
+          tasaCambio,
+        );
+
   const subtotal = baterias.reduce(
-    (acc, item) =>
-      acc +
-      calcularPrecio(
-        proforma.porcentajePrecio,
-        item.precioVenta ?? 0,
-        tasaCambio,
-      ) *
-        item.cantidad,
+    (acc, item) => acc + obtenerPrecioItem(item) * item.cantidad,
     0,
   );
   const base = subtotal;
@@ -245,6 +250,8 @@ const Proforma = () => {
               key={formResetKey}
               baterias={baterias}
               setBaterias={setBaterias}
+              tasaCambio={tasaCambio}
+              porcentajePrecio={proforma.porcentajePrecio}
             />
           </View>
           <ModalEditProduct
@@ -252,6 +259,8 @@ const Proforma = () => {
             setModalVisible={() => setEditingBateria(null)}
             bateria={editingBateria}
             setBaterias={setBaterias}
+            tasaCambio={tasaCambio}
+            porcentajePrecio={proforma.porcentajePrecio}
           />
           <View>
             {baterias.map((item) => (
@@ -260,11 +269,7 @@ const Proforma = () => {
                 descripcion={item.descripcion}
                 cantidad={item.cantidad}
                 codigo={item.codigo_vta}
-                precio={calcularPrecio(
-                  proforma.porcentajePrecio,
-                  item.precioVenta ?? 0,
-                  tasaCambio,
-                )}
+                precio={obtenerPrecioItem(item)}
                 garantias={item.garantias}
                 onDelete={() => eliminarBateria(item.codigoModelo)}
                 onEdit={() => setEditingBateria(item)}

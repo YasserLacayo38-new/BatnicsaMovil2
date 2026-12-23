@@ -12,6 +12,7 @@ import { styles } from "../Styles/ModalAddProductStyle";
 import MessageBanner from "./MessageBanner.jsx";
 import { InventarioRepository } from "../Repository/InventarioRepository.js";
 import { onlyNumbers } from "../Utils/patroneRegex.js";
+import { calcularPrecio } from "../Utils/Precio.js";
 
 const ModalEditProduct = ({
   modalVisible,
@@ -19,10 +20,13 @@ const ModalEditProduct = ({
   bateria,
   setBaterias,
   cantidadReservada = 0,
+  tasaCambio = 1,
+  porcentajePrecio = 0,
 }) => {
   const db = useSQLiteContext();
   const [cantidad, setCantidad] = useState("");
   const [garantiasText, setGarantiasText] = useState("");
+  const [precioVentaInput, setPrecioVentaInput] = useState("");
   const [bannerLocal, setBannerLocal] = useState(null);
   const [bannerLocalKey, setBannerLocalKey] = useState(0);
   const [cantidadDisponibleModelo, setcantidadDisponibleModelo] = useState("");
@@ -56,15 +60,34 @@ const ModalEditProduct = ({
     async function loadData() {
       setCantidad(String(bateria.cantidad));
       setGarantiasText(bateria.garantias);
+      const precioBaseCordobas = Number(
+        calcularPrecio(
+          porcentajePrecio,
+          bateria.precioVenta ?? 0,
+          tasaCambio,
+        ).toFixed(2),
+      );
+      const precioActual =
+        Number(bateria.precioVentaModificado) > 0
+          ? Number(bateria.precioVentaModificado)
+          : precioBaseCordobas;
+      setPrecioVentaInput(String(precioActual));
       await cargarCantidadDisponible(bateria.codigoModelo);
     }
     loadData();
-  }, [modalVisible, bateria, db]);
+  }, [modalVisible, bateria, db, porcentajePrecio, tasaCambio]);
 
   const cantidadNumero = Number(cantidad);
   const puedeGuardar = Number.isInteger(cantidadNumero) && cantidadNumero > 0;
   const disponibleReal =
     Number(cantidadDisponibleModelo || 0) + Number(cantidadReservada || 0);
+  const precioBaseCordobas = Number(
+    calcularPrecio(
+      porcentajePrecio,
+      bateria?.precioVenta ?? 0,
+      tasaCambio,
+    ).toFixed(2),
+  );
 
   const garantiaRequerida =
     bateria?.codigoLinea == "02" || bateria?.codigoLinea == "01";
@@ -120,10 +143,31 @@ const ModalEditProduct = ({
       return;
     }
 
+    const precioNumero = Number(precioVentaInput);
+    if (!Number.isFinite(precioNumero) || precioNumero <= 0) {
+      mostrarBanner("error", "Debe ingresar un precio de venta válido");
+      return;
+    }
+    if (precioNumero < precioBaseCordobas) {
+      mostrarBanner(
+        "error",
+        "El precio de venta no puede ser menor al precio base",
+      );
+      return;
+    }
+
+    const precioVentaModificado =
+      precioNumero > precioBaseCordobas ? Number(precioNumero.toFixed(2)) : 0;
+
     setBaterias((prev) =>
       prev.map((item) =>
         item.codigoModelo === bateria.codigoModelo
-          ? { ...item, cantidad: cantidadNumero, garantias: garantiasText }
+          ? {
+              ...item,
+              cantidad: cantidadNumero,
+              garantias: garantiasText,
+              precioVentaModificado,
+            }
           : item,
       ),
     );
@@ -136,6 +180,7 @@ const ModalEditProduct = ({
     setCantidad("");
     setBannerLocal(null);
     setGarantiasText("");
+    setPrecioVentaInput("");
     setcantidadDisponibleModelo("");
   };
 
@@ -149,12 +194,6 @@ const ModalEditProduct = ({
       <ScrollView contentContainerStyle={styles.centeredView}>
         <View style={styles.modalView}>
           <View style={{ width: "100%" }}>
-            <Text>Linea:</Text>
-            <TextInput
-              style={styles.input}
-              value={bateria?.linea ?? ""}
-              editable={false}
-            />
             <Text>Modelo: </Text>
             <TextInput
               style={styles.input}
@@ -166,6 +205,14 @@ const ModalEditProduct = ({
               style={styles.input}
               value={bateria?.descripcion ?? ""}
               editable={false}
+            />
+            <Text>Precio de venta (C$):</Text>
+            <TextInput
+              style={styles.input}
+              onChangeText={(text) => setPrecioVentaInput(text)}
+              value={precioVentaInput}
+              placeholder=""
+              keyboardType="decimal-pad"
             />
             <Text>Cantidad: </Text>
             <TextInput
@@ -180,9 +227,7 @@ const ModalEditProduct = ({
               editable={false}
               style={[styles.input, styles.buttonDisabled]}
               value={
-                cantidadDisponibleModelo === ""
-                  ? ""
-                  : String(disponibleReal)
+                cantidadDisponibleModelo === "" ? "" : String(disponibleReal)
               }
               placeholder=""
             />

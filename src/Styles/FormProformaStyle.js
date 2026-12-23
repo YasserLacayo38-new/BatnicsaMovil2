@@ -60,6 +60,9 @@ export const styles = StyleSheet.create({
     shadowOpacity: 0.05,
     elevation: 1,
   },
+  buttonDisabled: {
+    opacity: 0.5,
+  },
   buttonText: {
     fontSize: 16,
     fontWeight: "600",

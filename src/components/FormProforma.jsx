@@ -31,6 +31,7 @@ const FormProforma = ({
   const [listasPrecio, setListasPrecio] = useState([]);
   const [vendedores, setVendedores] = useState([]);
   const [modalVisible, setModalVisible] = useState(false);
+  const esCredito = String(proforma.tipoCompraId) === "2";
 
   useFocusEffect(
     useCallback(() => {
@@ -157,9 +158,11 @@ const FormProforma = ({
       </View>
       <View>
         <Pressable
+          disabled={esCredito}
           style={({ pressed }) => [
             styles.button,
-            pressed && styles.buttonPressed,
+            pressed && !esCredito && styles.buttonPressed,
+            esCredito && styles.buttonDisabled,
           ]}
           onPress={() => setModalVisible(true)}
         >

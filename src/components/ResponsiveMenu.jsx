@@ -17,7 +17,6 @@ import ListaProformas from "./ListaProformas";
 import Remisiones from "./Remisiones";
 import Clientes from "./Clientes";
 import Inventario from "./Inventario";
-import Modelos from "./Modelos";
 import Opciones from "./Opciones";
 import NumeroProforma from "./NumeroProforma";
 import ProformaView from "./ProformaView";
@@ -59,7 +58,7 @@ const ResponsiveMenu = ({ isAdmin = false }) => {
             style={styles.menuItem}
             onPress={() => navigateTo("ListaProformas")}
           >
-            <Text style={styles.menuItemText}>Proformas</Text>
+            <Text style={styles.menuItemText}>Ver Proformas</Text>
           </TouchableOpacity>
 
           <TouchableOpacity
@@ -74,13 +73,6 @@ const ResponsiveMenu = ({ isAdmin = false }) => {
             onPress={() => navigateTo("Inventario")}
           >
             <Text style={styles.menuItemText}>Inventario</Text>
-          </TouchableOpacity>
-
-          <TouchableOpacity
-            style={styles.menuItem}
-            onPress={() => navigateTo("Modelos")}
-          >
-            <Text style={styles.menuItemText}>Modelos</Text>
           </TouchableOpacity>
 
           <TouchableOpacity
@@ -139,11 +131,6 @@ const ResponsiveMenu = ({ isAdmin = false }) => {
                     <Stack.Screen
                       name="Inventario"
                       component={Inventario}
-                      options={{ headerShown: false }}
-                    />
-                    <Stack.Screen
-                      name="Modelos"
-                      component={Modelos}
                       options={{ headerShown: false }}
                     />
                     <Stack.Screen
@@ -218,11 +205,6 @@ const ResponsiveMenu = ({ isAdmin = false }) => {
                     <Stack.Screen
                       name="Inventario"
                       component={Inventario}
-                      options={{ headerShown: false }}
-                    />
-                    <Stack.Screen
-                      name="Modelos"
-                      component={Modelos}
                       options={{ headerShown: false }}
                     />
                     <Stack.Screen

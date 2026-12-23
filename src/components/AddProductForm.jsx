@@ -7,14 +7,21 @@ import { InventarioRepository } from "../Repository/InventarioRepository.js";
 import DropdownComponent from "./DropdownComponent.jsx";
 import useBannerStore from "../store/useBannerStore.js";
 import { onlyNumbers } from "../Utils/patroneRegex.js";
+import { calcularPrecio } from "../Utils/Precio.js";
 
-const AddProductForm = ({ baterias, setBaterias }) => {
+const AddProductForm = ({
+  baterias,
+  setBaterias,
+  tasaCambio = 1,
+  porcentajePrecio = 0,
+}) => {
   const db = useSQLiteContext();
   const [modelos, setModelos] = useState([]);
   const [currentModel, setCurrentModel] = useState("");
   const [cantidad, setCantidad] = useState("");
   const [garantiasText, setGarantiasText] = useState("");
-  const [cantidadDisponibleModelo, setcantidadDisponibleModelo] = useState("");
+  const [cantidadDisponibleModelo, setCantidadDisponibleModelo] = useState("");
+  const [precioVentaInput, setPrecioVentaInput] = useState("");
   const showBanner = useBannerStore((s) => s.showBanner);
 
   const cargarCantidadDisponible = async (codigoModelo) => {
@@ -25,24 +32,33 @@ const AddProductForm = ({ baterias, setBaterias }) => {
       );
 
     if (InventarioDetalleAsync.length > 0) {
-      setcantidadDisponibleModelo(
+      setCantidadDisponibleModelo(
         `${InventarioDetalleAsync[0].cantidad - InventarioDetalleAsync[0].vendidos}`,
       );
     } else {
-      setcantidadDisponibleModelo("");
+      setCantidadDisponibleModelo("");
     }
   };
+
+  const obtenerPrecioBaseCordobas = (precioBaseModelo) =>
+    calcularPrecio(porcentajePrecio, precioBaseModelo ?? 0, tasaCambio).toFixed(
+      2,
+    );
 
   const cargarModelos = async () => {
     const dataModel = await ModeloRepository.GetAllWithLinea(db);
     if (dataModel.length == 0) {
       setModelos([]);
       setCurrentModel("");
-      setcantidadDisponibleModelo("");
+      setCantidadDisponibleModelo("");
+      setPrecioVentaInput("");
       return;
     }
     setModelos(dataModel);
     setCurrentModel(dataModel[0].codigoModelo);
+    setPrecioVentaInput(
+      String(obtenerPrecioBaseCordobas(dataModel[0].precioVenta)),
+    );
     await cargarCantidadDisponible(dataModel[0].codigoModelo);
   };
 
@@ -52,6 +68,15 @@ const AddProductForm = ({ baterias, setBaterias }) => {
     }
     loadData();
   }, [db]);
+
+  useEffect(() => {
+    const modelo = modelos.find((m) => m.codigoModelo === currentModel);
+    if (modelo) {
+      setPrecioVentaInput(
+        String(obtenerPrecioBaseCordobas(modelo.precioVenta)),
+      );
+    }
+  }, [currentModel, porcentajePrecio, tasaCambio, modelos]);
 
   const modeloSeleccionado = modelos.find(
     (m) => m.codigoModelo === currentModel,
@@ -74,6 +99,9 @@ const AddProductForm = ({ baterias, setBaterias }) => {
   const limpiarDespuesDeAgregar = () => {
     setCantidad("");
     setGarantiasText("");
+    setPrecioVentaInput(
+      String(obtenerPrecioBaseCordobas(modeloSeleccionado?.precioVenta ?? 0)),
+    );
   };
 
   const resetFormulario = async () => {
@@ -81,7 +109,8 @@ const AddProductForm = ({ baterias, setBaterias }) => {
     setGarantiasText("");
     setCurrentModel("");
     setModelos([]);
-    setcantidadDisponibleModelo("");
+    setCantidadDisponibleModelo("");
+    setPrecioVentaInput("");
     await cargarModelos();
   };
 
@@ -90,6 +119,25 @@ const AddProductForm = ({ baterias, setBaterias }) => {
       showBanner("error", "Debe proporcinar una garantia valida");
       return;
     }
+
+    const precioBaseCordobas = obtenerPrecioBaseCordobas(
+      modeloSeleccionado?.precioVenta ?? 0,
+    );
+    const precioNumero = Number(precioVentaInput);
+    if (!Number.isFinite(precioNumero) || precioNumero <= 0) {
+      showBanner("error", "Debe ingresar un precio de venta válido");
+      return;
+    }
+    if (precioNumero < precioBaseCordobas) {
+      showBanner(
+        "error",
+        "El precio de venta no puede ser menor al precio del modelo",
+      );
+      return;
+    }
+
+    const precioVentaModificado =
+      precioNumero > precioBaseCordobas ? Number(precioNumero.toFixed(2)) : 0;
 
     let garantiasDigitadas = garantiasText.split(",");
 
@@ -143,7 +191,8 @@ const AddProductForm = ({ baterias, setBaterias }) => {
         codigoModelo: modelo.codigoModelo,
         codigo_vta: modelo.codigo_vta,
         descripcion: modelo.descripcion,
-        precioVenta: modelo.precioVenta,
+        precioVenta: Number(modeloSeleccionado?.precioVenta ?? 0),
+        precioVentaModificado,
         cantidad: cantidadNumero,
         garantias: garantiasText,
         codigoLinea: modelo.codigoLinea,
@@ -170,6 +219,10 @@ const AddProductForm = ({ baterias, setBaterias }) => {
             value={currentModel}
             setValue={async (value) => {
               setCurrentModel(value);
+              const modelo = modelos.find((m) => m.codigoModelo === value);
+              setPrecioVentaInput(
+                String(obtenerPrecioBaseCordobas(modelo?.precioVenta ?? 0)),
+              );
               await cargarCantidadDisponible(value);
             }}
           />
@@ -182,6 +235,17 @@ const AddProductForm = ({ baterias, setBaterias }) => {
           style={[styles.textInput, styles.textInputDisabled]}
           value={descripcionSeleccionada}
           editable={false}
+        />
+      </View>
+
+      <View style={styles.fieldContainer}>
+        <Text style={styles.label}>Precio de venta (C$):</Text>
+        <TextInput
+          style={styles.textInput}
+          onChangeText={(text) => setPrecioVentaInput(text)}
+          value={precioVentaInput}
+          placeholder=""
+          keyboardType="decimal-pad"
         />
       </View>
 
