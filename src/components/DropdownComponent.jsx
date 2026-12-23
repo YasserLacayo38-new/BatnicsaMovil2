@@ -22,6 +22,7 @@ const DropdownComponent = ({
         data={data}
         search
         maxHeight={400}
+        autoScroll={false}
         labelField={labelField}
         valueField={valueField}
         placeholder={!isFocus ? "Seleccionar item" : "..."}

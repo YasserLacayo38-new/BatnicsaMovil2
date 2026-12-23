@@ -554,10 +554,17 @@ CREATE OR ALTER PROCEDURE spGetInventarioFromDatabase
 AS
 BEGIN
     SET NOCOUNT ON;
-
+	 SET XACT_ABORT ON;
     BEGIN TRY
 
         BEGIN TRANSACTION;
+
+		-- BLOQUEOS EXCLUSIVOS
+		SELECT TOP (1) 1
+		FROM Batnicsa.dbo.inv_salgen WITH (TABLOCKX, HOLDLOCK);
+
+		SELECT TOP (1) 1
+		FROM Batnicsa.dbo.inv_saldet WITH (TABLOCKX, HOLDLOCK);
 
 		DECLARE @FechaInicio DATE = DATEFROMPARTS(@Anio, @Mes, 1);
 		DECLARE @FechaFin DATE = EOMONTH(@FechaInicio);
@@ -674,8 +681,8 @@ BEGIN
 			    a.codigo AS codigoModelo,
 			    SUM(a.cantidad) AS cantidad
 			INTO #EntradasInventario
-			FROM Godzi.dbo.inv_entdet AS a
-			INNER JOIN Godzi.dbo.inv_entgen AS b
+			FROM Batnicsa.dbo.inv_entdet AS a
+			INNER JOIN Batnicsa.dbo.inv_entgen AS b
 			    ON b.año = a.año
 			    AND b.sucursal = a.sucursal
 			    AND b.tipom = a.tipom
